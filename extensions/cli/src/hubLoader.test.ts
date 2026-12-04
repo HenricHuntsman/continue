@@ -335,6 +335,43 @@ describe("hubLoader", () => {
     });
   });
 
+  describe("Offline Hub package fixtures", () => {
+    beforeEach(() => {
+      global.fetch = mockFetch;
+    });
+
+    it("loads an Ollama model from a registry configuration", async () => {
+      const model = {
+        name: "Local coder",
+        provider: "ollama",
+        model: "qwen3-coder:30b",
+      };
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ content: JSON.stringify({ models: [model] }) }),
+      });
+      expect(await loadPackageFromHub("local/coder", modelProcessor)).toEqual(
+        model,
+      );
+    });
+
+    it("loads a prompt from a local ZIP fixture", async () => {
+      const { default: JSZip } = await vi.importActual<typeof import("jszip")>(
+        "jszip",
+      );
+      const zip = new JSZip();
+      zip.file("prompt.md", "# Local coding prompt");
+      const buffer = await zip.generateAsync({ type: "arraybuffer" });
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        arrayBuffer: async () => buffer,
+      });
+      expect(await loadPackageFromHub("local/prompt", promptProcessor)).toBe(
+        "# Local coding prompt",
+      );
+    });
+  });
+
   describe("Real Hub Integration Tests", () => {
     // Restore real fetch and JSZip for these tests
     beforeEach(async () => {
